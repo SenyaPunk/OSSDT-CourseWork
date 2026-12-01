@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+import groovy.json.JsonOutput
+allprojects { p ->
+    p.afterEvaluate {
+        if (p.path == ':app') {
+            p.tasks.register('dependencyInventory') {
+                doLast {
+                    def artifacts = p.configurations.debugRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.collect {
+                        [group: it.moduleVersion.id.group, artifact: it.name,
+                         version: it.moduleVersion.id.version, file: it.file.absolutePath]
+                    }.sort { "${it.group}:${it.artifact}:${it.version}" }
+                    def out = new File(p.rootProject.projectDir, 'build/dependency-inventory.json')
+                    out.parentFile.mkdirs()
+                    out.text = JsonOutput.prettyPrint(JsonOutput.toJson(artifacts))
+                }
+            }
+        }
+    }
+}
