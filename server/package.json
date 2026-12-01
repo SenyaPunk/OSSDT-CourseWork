@@ -1,0 +1,9 @@
+{
+  "name": "devsync-local-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local coursework API for DevSync Messenger",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24.7.0" },
+  "scripts": { "start": "node index.js", "test": "node --test" }
+}

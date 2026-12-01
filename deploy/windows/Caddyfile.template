@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	default_sni {$DEVSYNC_REMOTE_PUBLIC_IP}
+	storage file_system {
+		root "{$DEVSYNC_REMOTE_TLS_STORAGE}"
+	}
+}
+
+{$DEVSYNC_REMOTE_PUBLIC_IP} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+
+	# DEVSYNC_CLIENT_ALLOWLIST
+	reverse_proxy 127.0.0.1:3000
+}

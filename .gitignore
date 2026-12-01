@@ -1,6 +1,7 @@
 *.iml
 .gradle
 /local.properties
+/devsync.local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -13,3 +14,15 @@
 .externalNativeBuild
 .cxx
 local.properties
+**/build/
+**/~$*.docx
+**/~WRL*.tmp
+.test-output/
+.handoff/
+/app/release/
+**/.env
+**/.env.*
+!**/.env.example
+*.jks
+*.keystore
+*.dpapi

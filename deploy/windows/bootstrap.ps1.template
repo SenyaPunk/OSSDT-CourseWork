@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+param([switch]$Install)
+$ErrorActionPreference = 'Stop'
+$bytes = [Convert]::FromBase64String('@@ZIP_BASE64@@')
+$sha256 = [Security.Cryptography.SHA256]::Create()
+try { $hash = [BitConverter]::ToString($sha256.ComputeHash($bytes)).Replace('-', '') }
+finally { $sha256.Dispose() }
+if ($hash -ne '@@ZIP_SHA256@@') { throw 'Deployment package checksum mismatch.' }
+if (-not $Install) {
+    Write-Output "Embedded package verified: $hash. Run with -Install on the target Windows VPS."
+    return
+}
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Windows is required.' }
+$listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+if ($listeners.Port -contains 3000) { throw 'Port 3000 is already used. Existing services were left running.' }
+
+$remoteHome = Join-Path $env:LOCALAPPDATA 'DevSync-Remote'
+$source = Join-Path $remoteHome ('packages/' + $hash.Substring(0, 16))
+$temporary = Join-Path $remoteHome ('bootstrap-' + [Guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($temporary) | Out-Null
+$zip = Join-Path $temporary 'payload.zip'
+$staged = Join-Path $temporary 'expanded'
+try {
+    [IO.File]::WriteAllBytes($zip, $bytes)
+    Expand-Archive -LiteralPath $zip -DestinationPath $staged
+    $expected = Get-Content -LiteralPath (Join-Path $staged 'SHA256.json') -Raw | ConvertFrom-Json
+    foreach ($file in $expected.PSObject.Properties) {
+        $path = Join-Path $staged $file.Name
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $file.Value) { throw 'Extracted package checksum mismatch.' }
+    }
+    if (-not (Test-Path -LiteralPath $source)) {
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $source)) | Out-Null
+        Move-Item -LiteralPath $staged -Destination $source
+    }
+    foreach ($file in $expected.PSObject.Properties) {
+        if ((Get-FileHash -LiteralPath (Join-Path $source $file.Name)).Hash -ne $file.Value) {
+            throw 'Installed source does not match this package. Inspect it before proceeding.'
+        }
+    }
+} finally {
+    if (Test-Path -LiteralPath $zip -PathType Leaf) { Remove-Item -LiteralPath $zip }
+    if (-not (Get-ChildItem -LiteralPath $temporary -Force)) { Remove-Item -LiteralPath $temporary }
+}
+
+& (Join-Path $source 'deploy/windows/install-runtimes.ps1')
+$githubPath = Join-Path $env:LOCALAPPDATA 'DevSync/github-settings.json'
+if (Test-Path -LiteralPath $githubPath -PathType Leaf) {
+    $existing = Get-Content -LiteralPath $githubPath -Raw | ConvertFrom-Json
+    if ($existing.clientId -cne 'Iv23lifIM8Hqw4GKZcPc' -or $existing.appSlug -cne 'devsyncauthapp') {
+        throw 'Another GitHub App is already configured for this Windows user.'
+    }
+} else {
+    & (Join-Path $source 'scripts/configure-github.ps1') -ClientId 'Iv23lifIM8Hqw4GKZcPc' -AppSlug 'devsyncauthapp'
+}
+
+$backend = Join-Path $source 'deploy/windows/start-backend.ps1'
+$logs = Join-Path $remoteHome 'logs'
+[IO.Directory]::CreateDirectory($logs) | Out-Null
+$runId = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff')
+$stderr = Join-Path $logs "backend-$runId.err.log"
+$server = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-NonInteractive', '-File', ('"' + $backend + '"')) `
+    -WorkingDirectory $source -WindowStyle Hidden -PassThru `
+    -RedirectStandardOutput (Join-Path $logs "backend-$runId.log") -RedirectStandardError $stderr
+for ($attempt = 0; $attempt -lt 25; $attempt++) {
+    if ($server.HasExited) { throw "DevSync exited. Review $stderr" }
+    $status = $null
+    try { $status = Invoke-RestMethod 'http://127.0.0.1:3000/status' -TimeoutSec 1 -ErrorAction Stop } catch { }
+    if ($status.status -eq 'ok' -and $status.mode -eq 'authenticated' -and $status.githubAvailable -eq $true) {
+        Write-Output "DevSync backend is ready on http://127.0.0.1:3000/ with GitHub configured. Logs: $logs"
+        return
+    }
+    Start-Sleep -Milliseconds 300
+}
+throw "DevSync did not report ready. Review $stderr"

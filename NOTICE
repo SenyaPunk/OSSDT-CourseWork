@@ -1,0 +1,9 @@
+DevSync Messenger
+Copyright 2026 Arseniy Kubinskiy
+
+The original project source code is licensed under Apache License 2.0.
+Third-party components retain their own copyrights and licenses.
+See THIRD_PARTY_NOTICES.md, docs/licenses, and APK assets/licenses.
+
+The UI implementation was authored for this project from the user's Penpot
+design reference. No Penpot application source code is included.
