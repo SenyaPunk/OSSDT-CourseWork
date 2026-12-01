@@ -66,7 +66,7 @@ for row in rows:
 rows = list(merged.values())
 (OUT / 'inventory.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
 lines = ['# Уведомления сторонних компонентов', '',
- 'Состав debugRuntimeClasspath на 26.11.2026. Точные разрешённые версии получены Gradle, включая транзитивные зависимости. Локальные пути в опубликованный реестр не включены.', '',
+ 'Общий реестр зависимостей времени выполнения сборок Android, включая инструментальную сборку fixture. Точные версии получены Gradle с учётом транзитивных зависимостей. Compose UI Test Manifest используется только в fixture. Локальные пути в реестр не включены.', '',
  'Собственный код: Copyright 2026 Арсений Кубинский, Apache-2.0. Сторонние библиотеки не изменялись. Сохранять LICENSE, copyright и NOTICE при распространении; изменения сторонних файлов отмечать отдельно. Извлечённые notices и полный Apache-2.0 включены в assets/licenses APK.', '',
  'AndroidX/Compose: Copyright The Android Open Source Project / AndroidX authors; Kotlin: JetBrains s.r.o. and contributors; Coroutines: JetBrains s.r.o. and Kotlin Programming Language contributors; Retrofit/OkHttp/Okio: Square, Inc. and contributors; Gson: Google Inc.; Guava: Google Inc.; Java annotations: JetBrains s.r.o. Точные уведомления, годы и имена сохраняются в исходных notices, а не заменяются этим перечнем.', '',
  '| Зависимость | Лицензия | Исходный код | Метаданные версии |', '|---|---|---|---|']

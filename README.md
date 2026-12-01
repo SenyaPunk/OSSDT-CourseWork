@@ -53,7 +53,7 @@ node --test server/*.test.js
 ./scripts/verify-android.ps1 -SkipBuild
 ```
 
-Инструментальные проверки Android устанавливают отдельную сборку `fixture` и запускают тестовый API на порту 3001 с временным хранилищем. Журналы сохраняются в `.test-output/android-*`. Сценарии и границы покрытия перечислены в [результатах проверок](docs/SUBMISSION_CHECKS.md).
+Инструментальные проверки Android устанавливают отдельную сборку `fixture` и запускают тестовый API на порту 3001 с временным хранилищем. На эмуляторе включи экранную клавиатуру при подключённой физической клавиатуре, чтобы выполнить сценарий скрытия нижнего меню. Журналы сохраняются в `.test-output/android-*`. Сценарии и границы покрытия перечислены в [результатах проверок](docs/SUBMISSION_CHECKS.md).
 
 Форматирование: `scripts/format-kotlin.ps1 -FormatterJar <ktfmt-0.54.jar> -Check`. APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -67,7 +67,9 @@ node --test server/*.test.js
 
 [Архитектура](docs/ARCHITECTURE.md), [экраны](docs/SCREENS.md), [результаты проверок](docs/SUBMISSION_CHECKS.md).
 
-Собственный код Apache-2.0, [LICENSE](LICENSE) и [NOTICE](NOTICE). Сторонние компоненты: [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md). Новых Gradle/npm-зависимостей в функциональном этапе нет; 65 runtime-компонентов и MPL-2.0/NOTICE Public Suffix List сохранены в APK.
+Собственный код распространяется по Apache-2.0. [LICENSE](LICENSE) · [NOTICE](NOTICE)
+
+Общий реестр содержит 65 компонентов Android, включая зависимости тестовой сборки. В APK включены лицензии и upstream NOTICE для Public Suffix List из OkHttp. [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)
 
 ## Подтверждение почты
 

@@ -5,10 +5,15 @@ allprojects { p ->
         if (p.path == ':app') {
             p.tasks.register('dependencyInventory') {
                 doLast {
-                    def artifacts = p.configurations.debugRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.collect {
-                        [group: it.moduleVersion.id.group, artifact: it.name,
-                         version: it.moduleVersion.id.version, file: it.file.absolutePath]
-                    }.sort { "${it.group}:${it.artifact}:${it.version}" }
+                    def variants = ['debug', 'release', 'fixture', 'laptop']
+                    def artifacts = variants.collect { p.configurations.findByName("${it}RuntimeClasspath") }
+                        .findAll { it != null }
+                        .collectMany { configuration ->
+                            configuration.resolvedConfiguration.resolvedArtifacts.collect {
+                                [group: it.moduleVersion.id.group, artifact: it.name,
+                                 version: it.moduleVersion.id.version, file: it.file.absolutePath]
+                            }
+                        }.unique().sort { "${it.group}:${it.artifact}:${it.version}" }
                     def out = new File(p.rootProject.projectDir, 'build/dependency-inventory.json')
                     out.parentFile.mkdirs()
                     out.text = JsonOutput.prettyPrint(JsonOutput.toJson(artifacts))

@@ -60,7 +60,7 @@ Invoke-RestMethod http://127.0.0.1:3000/status
 
 ## Лицензии
 
-SMTP-адаптер, MIME и HTML-шаблон написаны в проекте под Apache-2.0. Сторонних шаблонов, SDK, изображений, шрифтов, трекеров и новых npm/Gradle-зависимостей нет. Brevo — внешний облачный сервис по собственным Terms of Service, а не Apache/MIT-библиотека. Он не включается в APK; реестр 65 runtime-компонентов и notices сохранён.
+SMTP-адаптер, MIME и HTML-шаблон написаны в проекте под Apache-2.0. Для подключения используется SMTP. Brevo — внешний облачный сервис по собственным Terms of Service. Реестр компонентов APK приведён в [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md).
 
 Предпросмотр письма: docs/email/verification-preview.html. Код 012345 в нём демонстрационный. Обновление: node scripts/preview-email.js. Изолированный mailbox находится только в scripts/test-server.js на порту 3001, его нельзя подключать к публичному backend.
 

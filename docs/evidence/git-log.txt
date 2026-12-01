@@ -1,0 +1,6 @@
+* 28ed94f | Document setup and verification for the coursework
+* a4c0a87 | Implement and test the DevSync Android client
+* ca4a04a | Implement the DevSync messaging API and Windows deployment
+* 6ebc981 | init android project and fix doxc file
+* 4ce49d9 | Add project directories
+* 8f53fb3 | init commit
