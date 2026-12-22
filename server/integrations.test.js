@@ -5,6 +5,54 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { anonymousFetch, fetch, fixture, post, verifyAccount } = require('./test-support');
 
+test('GitHub workflow notifications keep only direct run links and survive a restart', async t => {
+  const f = await fixture(t);
+  let base = await f.start();
+  const integration = async provider => (await fetch(base + '/integrations', post({
+    name: provider, channelId: 'devops-alerts', provider,
+  }))).json();
+  const github = await integration('github');
+  const generic = await integration('generic');
+  const runUrl = 'https://github.com/dev-team/mobile.app/actions/runs/123456';
+  const send = async (item, delivery, htmlUrl, event = 'workflow_run') => {
+    const body = JSON.stringify({ workflow_run: { name: 'Android tests', conclusion: 'success', html_url: htmlUrl } });
+    const response = await anonymousFetch(base + item.webhookPath, {
+      method: 'POST', body, headers: { 'x-github-delivery': delivery, 'x-github-event': event,
+        'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', item.secret).update(body).digest('hex') },
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.status, 'accepted');
+    return result.messageId;
+  };
+  const valid = await send(github, 'workflow-link', runUrl);
+  const withoutLinks = [
+    await send(github, 'old-payload', undefined),
+    await send(github, 'non-workflow', runUrl, 'push'),
+    await send(generic, 'other-provider', runUrl),
+  ];
+  for (const [i, url] of [
+    'https://example.test/dev-team/mobile.app/actions/runs/123456',
+    runUrl.replace('https://', 'http://'),
+    runUrl + '?redirect=example.test',
+    runUrl.replace('mobile.app', '..'),
+    runUrl + '\n',
+  ].entries()) {
+    withoutLinks.push(await send(github, 'invalid-link-' + i, url));
+  }
+  await f.stop();
+  base = await f.start();
+  const messages = await (await fetch(base + '/channels/devops-alerts/messages')).json();
+  const stored = messages.find(message => message.id === valid);
+  assert.equal(stored.githubRunUrl, runUrl);
+  assert.equal(stored.text, 'Workflow Android tests · passed');
+  for (const id of withoutLinks) {
+    const message = messages.find(value => value.id === id);
+    assert.equal(message.kind, 'build');
+    assert.equal(message.githubRunUrl, undefined);
+  }
+});
+
 test('local webhook tests require workspace management and do not claim a provider delivery', async t => {
   const f = await fixture(t);
   let base = await f.start();

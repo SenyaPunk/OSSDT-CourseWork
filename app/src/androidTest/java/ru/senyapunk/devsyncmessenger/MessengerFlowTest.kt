@@ -9,6 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,7 +46,14 @@ class MessengerFlowTest {
                 DevSyncMessengerTheme { DevSyncApp(model) }
             }
         }
-        compose.waitUntil(10000) { model.state.value.connection == Connection.ONLINE }
+        // The repository can finish loading before the activity has drawn its first frame.
+        compose.waitUntil(10000) {
+            model.state.value.connection == Connection.ONLINE &&
+                compose
+                    .onAllNodesWithContentDescription("Add attachment")
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                    .isNotEmpty()
+        }
         return model
     }
 
@@ -150,6 +159,41 @@ class MessengerFlowTest {
         compose.onNodeWithContentDescription("Message options").performClick()
         compose.onNodeWithText("Delete message").performClick()
         compose.runOnIdle { assertTrue(deleted) }
+    }
+
+    @Test
+    fun workflowRunButtonOpensTheExactGitHubUrl() {
+        val runUrl = "https://github.com/dev-team/mobile.app/actions/runs/123456"
+        val workflow =
+            DemoData.messages
+                .first()
+                .copy(
+                    kind = MessageKind.BUILD,
+                    text = "Workflow Android build",
+                    githubRunUrl = runUrl,
+                    replies = 0,
+                )
+        var openedUrl: String? = null
+        val browser =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    openedUrl = uri
+                }
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                DevSyncMessengerTheme {
+                    Column {
+                        MessageRow(workflow, allowThread = false) {}
+                        MessageRow(workflow.copy(githubRunUrl = null), allowThread = false) {}
+                    }
+                }
+            }
+        }
+
+        compose.onAllNodesWithText("Open run on GitHub").assertCountEquals(1)
+        compose.onNodeWithText("Open run on GitHub").performClick()
+        compose.runOnIdle { assertEquals(runUrl, openedUrl) }
     }
 
     private fun capture(name: String) {

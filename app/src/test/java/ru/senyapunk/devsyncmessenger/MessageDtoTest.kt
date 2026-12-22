@@ -41,4 +41,23 @@ class MessageDtoTest {
             TimeZone.setDefault(old)
         }
     }
+
+    @Test
+    fun `only build messages can open a direct GitHub workflow run`() {
+        val url = "https://github.com/dev-team/mobile.app/actions/runs/123456"
+        val build = dto().copy(kind = "build", githubRunUrl = url)
+        assertEquals(url, build.toDomain().githubRunUrl)
+        assertNull(dto().copy(githubRunUrl = url).toDomain().githubRunUrl)
+        assertNull(build.copy(githubRunUrl = null).toDomain().githubRunUrl)
+        for (invalidUrl in
+            listOf(
+                url.replace("github.com", "github.com.example.test"),
+                url.replace("https://", "http://"),
+                "$url?redirect=example.test",
+                url.replace("mobile.app", ".."),
+                "$url\n",
+            )) {
+            assertNull(build.copy(githubRunUrl = invalidUrl).toDomain().githubRunUrl)
+        }
+    }
 }

@@ -1,0 +1,64 @@
+{
+  "config": {
+    "clients": 500,
+    "cycles": 7,
+    "intervalMs": 2500,
+    "workspaces": 1,
+    "channels": 1,
+    "initialMessages": 50,
+    "protocol": "HTTP/1.1 TCP keep-alive via loopback, without Caddy and Android UI",
+    "host": {
+      "os": "Windows 11 Home",
+      "arch": "x64",
+      "cpu": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics     ",
+      "logicalCpus": 16,
+      "ramGiB": 31.3,
+      "node": "v24.22.3"
+    }
+  },
+  "results": {
+    "connectionsAtStart": 500,
+    "elapsedMs": 17559,
+    "getChannels": {
+      "samples": 3500,
+      "p50Ms": 2.61,
+      "p95Ms": 9.47,
+      "p99Ms": 16.15,
+      "maxMs": 23.34
+    },
+    "getMessages": {
+      "samples": 3500,
+      "p50Ms": 4.13,
+      "p95Ms": 11.77,
+      "p99Ms": 17.88,
+      "maxMs": 26.33
+    },
+    "refresh": {
+      "samples": 3500,
+      "p50Ms": 7.48,
+      "p95Ms": 20.87,
+      "p99Ms": 31.04,
+      "maxMs": 41.43
+    },
+    "post": {
+      "samples": 3,
+      "p50Ms": 8.37,
+      "p95Ms": 26.67,
+      "p99Ms": 26.67,
+      "maxMs": 26.67
+    },
+    "delivery": {
+      "samples": 1500,
+      "p50Ms": 1264.7,
+      "p95Ms": 2396.05,
+      "p99Ms": 2486.42,
+      "maxMs": 2514.57
+    },
+    "receivedMarkers": [
+      500,
+      500,
+      500
+    ],
+    "errors": 0
+  }
+}

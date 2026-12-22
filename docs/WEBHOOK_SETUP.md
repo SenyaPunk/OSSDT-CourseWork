@@ -12,6 +12,8 @@
 
 В репозитории открой **Settings → Webhooks → Add webhook**. В поле **Payload URL** вставь URL DevSync, установи **Content type** в `application/json` и вставь секрет в **Secret**. Выбери события **Pushes** или **Workflow runs**. Оставь проверку SSL включённой. Первую доставку можно посмотреть в **Recent deliveries**. [Создание webhook в GitHub](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks)
 
+При событии **Workflow runs** сервер читает `workflow_run.html_url`. Если поле указывает на конкретный запуск в GitHub Actions, в сообщении появляется кнопка **Open run on GitHub**. Для просмотра закрытого репозитория понадобится доступ к нему на GitHub.
+
 ## GitLab
 
 В проекте открой **Settings → Webhooks → Add new webhook**. Заполни URL и **Secret token** значением из DevSync. Для результатов сборки выбери **Pipeline events** или **Job events**. Оставь проверку SSL включённой. GitLab передаёт совместимый секрет в `X-Gitlab-Token`. [Настройка webhook в GitLab](https://docs.gitlab.com/user/project/integrations/webhooks/)

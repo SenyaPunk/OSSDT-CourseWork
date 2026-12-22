@@ -9,6 +9,11 @@ import ru.senyapunk.devsyncmessenger.domain.model.Channel
 import ru.senyapunk.devsyncmessenger.domain.model.Message
 import ru.senyapunk.devsyncmessenger.domain.model.MessageKind
 
+private val githubRunUrlPattern =
+    Regex(
+        """https://github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}/)[A-Za-z0-9_.-]{1,100}/actions/runs/[1-9][0-9]{0,19}"""
+    )
+
 // Nullable wire fields make malformed JSON a controlled failure, not an NPE inside Compose.
 data class ChannelDto(
     val id: String?,
@@ -49,6 +54,7 @@ data class MessageDto(
     val buildStatus: String? = null,
     val requestId: String? = null,
     val authorAvatar: AvatarDto? = null,
+    val githubRunUrl: String? = null,
 ) {
     fun toDomain(): Message {
         val type =
@@ -95,6 +101,10 @@ data class MessageDto(
             buildStatus = buildStatus ?: "passed",
             requestId = requestId,
             authorAvatar = authorAvatar?.domain(),
+            githubRunUrl =
+                githubRunUrl?.takeIf {
+                    type == MessageKind.BUILD && githubRunUrlPattern.matches(it)
+                },
         )
     }
 }

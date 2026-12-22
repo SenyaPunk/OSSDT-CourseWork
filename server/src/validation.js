@@ -5,6 +5,8 @@ const { ApiError } = require('./errors');
 const { validateIdentities } = require('./identity-validation');
 const MAX_BODY_BYTES = 65536;
 const isId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const githubRunPath = /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}\/)[A-Za-z0-9_.-]{1,100}\/actions\/runs\/[1-9][0-9]{0,19}$/;
+const isGitHubRunUrl = value => typeof value === 'string' && value === value.trim() && githubRunPath.test(value);
 
 function validateMessage(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -45,6 +47,7 @@ function validateStore(store) {
         !(message.code === null || typeof message.code === 'string') ||
         !(message.fileName === null || typeof message.fileName === 'string') ||
         (message.kind === 'code' && typeof message.code !== 'string') ||
+        (message.githubRunUrl !== undefined && (message.kind !== 'build' || !isGitHubRunUrl(message.githubRunUrl))) ||
         (message.createdAt !== undefined && (typeof message.createdAt !== 'string' || !Number.isFinite(Date.parse(message.createdAt))))) fail();
     if (message.clientRequestId !== undefined) {
       const key = (message.authorId ?? 'legacy') + '/' + message.clientRequestId;
@@ -112,4 +115,4 @@ function validateStore(store) {
   validateIdentities(store, fail, isId);
 }
 
-module.exports = { MAX_BODY_BYTES, isId, validateMessage, validateStore };
+module.exports = { MAX_BODY_BYTES, isId, isGitHubRunUrl, validateMessage, validateStore };

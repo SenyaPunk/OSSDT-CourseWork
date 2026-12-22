@@ -52,10 +52,10 @@ try {
     $result = & $adbPath -s $Serial shell am instrument -w -r -e class $classes ru.senyapunk.devsyncmessenger.fixture.test/androidx.test.runner.AndroidJUnitRunner
     $result | Tee-Object -FilePath (Join-Path $outputRoot 'instrumentation.log')
     $summary = $result -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $summary -notmatch 'OK \(12 tests\)' -or $summary -match 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed') {
+    if ($LASTEXITCODE -ne 0 -or $summary -notmatch 'OK \(13 tests\)' -or $summary -match 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed') {
         throw "Instrumented checks failed. Logs: $outputRoot"
     }
-    Write-Output "All 12 Android checks passed. Evidence: $outputRoot"
+    Write-Output "All 13 Android checks passed. Evidence: $outputRoot"
 } finally {
     if ($null -ne $fixture -and -not $fixture.HasExited) { Stop-Process -Id $fixture.Id }
     Pop-Location

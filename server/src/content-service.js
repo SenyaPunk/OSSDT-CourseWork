@@ -6,7 +6,7 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 const { ApiError } = require('./errors');
 const { digest, randomToken } = require('./auth-service');
-const { isId } = require('./validation');
+const { isId, isGitHubRunUrl } = require('./validation');
 const pbkdf2 = promisify(crypto.pbkdf2);
 const MAX_FILE = 1024 * 1024;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -31,10 +31,14 @@ function webhookMessage(provider, body, headers, test) {
   if (provider === 'github' && headers['x-github-event'] === 'ping') {
     return { status: 'info', text: 'GitHub webhook connected' };
   }
-  if (typeof body.text === 'string') return { status, text: body.text.trim() };
+  const githubEvent = headers['x-github-event'];
+  const githubRunUrl = provider === 'github' && (githubEvent === undefined || githubEvent === 'workflow_run') &&
+    isGitHubRunUrl(run?.html_url) ? run.html_url : undefined;
+  if (typeof body.text === 'string') return { status, text: body.text.trim(), githubRunUrl };
   if (run && typeof run === 'object') {
     const commit = eventString(run.head_sha, 40);
-    return { status, text: `Workflow ${eventString(run.name, 80) || 'build'} · ${status}${commit ? '\nCommit: ' + commit : ''}` };
+    return { status, githubRunUrl,
+      text: `Workflow ${eventString(run.name, 80) || 'build'} · ${status}${commit ? '\nCommit: ' + commit : ''}` };
   }
   if (body.object_kind === 'pipeline' || body.object_kind === 'build') {
     const name = eventString(pipeline?.name ?? body.build_name, 80);
@@ -191,12 +195,13 @@ class ContentService {
     let body;
     try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch { throw new ApiError(400, 'Invalid UTF-8 JSON'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'Invalid event');
-    const { status, text } = webhookMessage(item.provider, body, headers, test);
+    const { status, text, githubRunUrl } = webhookMessage(item.provider, body, headers, test);
     if (text.length < 1 || text.length > 4000) throw new ApiError(400, 'Event text must contain 1–4000 characters');
     const now = new Date().toISOString();
     const message = { id: crypto.randomUUID(), channelId: item.channelId, parentId: null,
       author: item.name, initials: 'CI', time: now.slice(11, 16), createdAt: now,
-      text, kind: 'build', buildStatus: status, code: null, fileName: null, integrationId: id };
+      text, kind: 'build', buildStatus: status, code: null, fileName: null, integrationId: id,
+      ...(githubRunUrl ? { githubRunUrl } : {}) };
     this.store.replace({ ...this.store.data, messages: [...this.store.data.messages, message],
       integrations: this.store.data.integrations.map(value => value.id === id ? {
         ...value, [test ? 'lastTestAt' : 'lastReceivedAt']: now,

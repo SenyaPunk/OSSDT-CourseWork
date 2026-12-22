@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 package ru.senyapunk.devsyncmessenger.ui.components
 
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -88,14 +93,16 @@ internal fun MessageRow(
             Spacer(Modifier.height(6.dp))
             if (message.kind == MessageKind.BUILD) {
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF162D2B), RoundedCornerShape(10.dp))
+                    Modifier.fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .background(Color(0xFF162D2B), RoundedCornerShape(10.dp))
                 ) {
                     Box(
                         Modifier.width(4.dp)
-                            .height(82.dp)
+                            .fillMaxHeight()
                             .background(Palette.Green, RoundedCornerShape(4.dp))
                     )
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.heightIn(min = 82.dp).padding(12.dp)) {
                         Text(
                             when (message.buildStatus) {
                                 "failed" -> "×  Failed"
@@ -109,6 +116,27 @@ internal fun MessageRow(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(message.text, color = Palette.Text, fontSize = 11.sp)
+                        message.githubRunUrl?.let { url ->
+                            val context = LocalContext.current
+                            val browser = LocalUriHandler.current
+                            TextButton(
+                                onClick = {
+                                    try {
+                                        browser.openUri(url)
+                                    } catch (_: IllegalArgumentException) {
+                                        Toast.makeText(
+                                                context,
+                                                "No browser could open GitHub.",
+                                                Toast.LENGTH_SHORT,
+                                            )
+                                            .show()
+                                    }
+                                },
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text("Open run on GitHub", color = Palette.Cyan)
+                            }
+                        }
                     }
                 }
             } else {
