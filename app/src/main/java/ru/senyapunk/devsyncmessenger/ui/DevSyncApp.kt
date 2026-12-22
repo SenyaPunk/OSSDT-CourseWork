@@ -68,8 +68,12 @@ fun DevSyncApp(
     var messageToDelete by
         remember(workspaceState?.scopeKey, isAdmin) { mutableStateOf<Message?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(viewModel, lifecycle, workspaceState?.account) {
-        if (workspaceState?.accountMode == true && workspaceState.account != null) {
+    LaunchedEffect(viewModel, lifecycle, workspaceState?.account, workspaceState?.screen) {
+        if (
+            workspaceState?.accountMode == true &&
+                workspaceState.account != null &&
+                workspaceState.screen == null
+        ) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observeUpdates() }
         }
     }

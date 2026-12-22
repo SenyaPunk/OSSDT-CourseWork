@@ -10,9 +10,16 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel as SignalChannel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,6 +39,7 @@ class MessengerViewModel(
     private val history = mutableMapOf<String, List<Message>>()
     private val threadHistory = mutableMapOf<String, List<Message>>()
     private var loadJob: Job? = null
+    private var arrivalsDuringLoad: MutableList<ChannelUpdate.Posted>? = null
     private var generation = 0
     private var hasRemoteData = false
     private val restoredDrafts = mutableSetOf<String>()
@@ -75,9 +83,87 @@ class MessengerViewModel(
     }
 
     suspend fun observeUpdates() {
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        state
+            .map { if (it.screen == Screen.CHANNELS) "" else it.conversation.channelId }
+            .distinctUntilChanged()
+            .collectLatest { watchChannel(it) }
+    }
+
+    private suspend fun watchChannel(channelId: String) = coroutineScope {
+        val refreshRequests = SignalChannel<Unit>(SignalChannel.CONFLATED)
+        var streaming = false
+        launch {
+            for (request in refreshRequests) {
+                // A reconnect or a deletion during a POST/GET still needs a subsequent snapshot.
+                loadJob?.join()
+                state.first { !it.sending && !it.moderating }
+                refresh(background = true)
+            }
+        }
+        if (channelId.isNotBlank())
+            launch {
+                var retryMs = 1000L
+                while (isActive) {
+                    repository
+                        .updates(channelId)
+                        .catch {
+                            // Closed socket, expired session or an older server. REST remains
+                            // available.
+                        }
+                        .collect { event ->
+                            if (state.value.conversation.channelId != channelId) return@collect
+                            when (event) {
+                                ChannelUpdate.Ready -> {
+                                    retryMs = 1000L
+                                    streaming = true
+                                    refreshRequests.trySend(Unit)
+                                }
+                                ChannelUpdate.Refresh -> refreshRequests.trySend(Unit)
+                                is ChannelUpdate.Posted -> receive(event)
+                            }
+                        }
+                    streaming = false
+                    delay(retryMs)
+                    retryMs = (retryMs * 2).coerceAtMost(30_000L)
+                }
+            }
+        // Keep retrying the offline queue on the original schedule. A healthy stream only needs
+        // occasional reconciliation for profile changes, other channels and cached history.
+        var ticks = 0
+        while (isActive) {
             delay(2500)
-            if (!state.value.sending && !state.value.loading) refresh(background = true)
+            val current = state.value
+            if (
+                !streaming ||
+                    current.connection != Connection.ONLINE ||
+                    ++ticks >= 12 ||
+                    current.messages.any { it.delivery == "queued" } ||
+                    current.replies.any { it.delivery == "queued" }
+            ) {
+                ticks = 0
+                if (loadJob?.isActive != true) refreshRequests.trySend(Unit)
+            }
+        }
+    }
+
+    private fun receive(update: ChannelUpdate.Posted) {
+        val message = update.message
+        val current = state.value
+        if (message.channelId != current.conversation.channelId) return
+        arrivalsDuringLoad?.add(update)
+        val roots = update.roots(current.messages)
+        history[message.channelId] = roots
+        val parent = message.parentId
+        if (
+            parent != null && (parent == current.conversation.parentId || parent in threadHistory)
+        ) {
+            threadHistory[parent] = threadHistory[parent].orEmpty().mergeDelivery(message)
+        }
+        mutableState.update {
+            it.copy(
+                messages = roots,
+                replies = it.conversation.parentId?.let(threadHistory::get).orEmpty(),
+            )
         }
     }
 
@@ -399,13 +485,18 @@ class MessengerViewModel(
         val requestGeneration = ++generation
         loadJob?.cancel()
         val conversation = state.value.conversation
+        val arrivals = mutableListOf<ChannelUpdate.Posted>()
+        arrivalsDuringLoad = arrivals
         if (!background) mutableState.update { it.copy(loading = true) }
         loadJob =
             viewModelScope.launch {
                 try {
-                    val snapshot = repository.load(conversation)
+                    val loaded = repository.load(conversation)
                     if (requestGeneration != generation) return@launch
-                    val actual = snapshot.conversation ?: conversation
+                    val actual = loaded.conversation ?: conversation
+                    // An earlier REST snapshot must not erase a message already delivered by SSE.
+                    val snapshot =
+                        arrivals.fold(loaded) { value, event -> event.merge(value, actual) }
                     val changedConversation = actual != conversation
                     val restoreDraft = restoredDrafts.add(actual.key)
                     if (
@@ -495,6 +586,8 @@ class MessengerViewModel(
                                 else null,
                         )
                     }
+                } finally {
+                    if (arrivalsDuringLoad === arrivals) arrivalsDuringLoad = null
                 }
             }
     }
@@ -525,10 +618,10 @@ class MessengerViewModel(
                 val messages: List<Message>
                 val replies: List<Message>
                 if (conversation.parentId == null) {
-                    messages = history[conversation.channelId].orEmpty().upsert(message)
+                    messages = history[conversation.channelId].orEmpty().mergeDelivery(message)
                     replies = emptyList()
                 } else {
-                    replies = threadHistory[conversation.parentId].orEmpty().upsert(message)
+                    replies = threadHistory[conversation.parentId].orEmpty().mergeDelivery(message)
                     threadHistory[conversation.parentId] = replies
                     messages =
                         history[conversation.channelId].orEmpty().map {
@@ -577,8 +670,4 @@ class MessengerViewModel(
     fun dismissNotice() {
         mutableState.update { it.copy(notice = null) }
     }
-
-    private fun List<Message>.upsert(message: Message): List<Message> =
-        if (any { it.id == message.id }) map { if (it.id == message.id) message else it }
-        else this + message
 }

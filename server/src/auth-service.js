@@ -186,7 +186,8 @@ class AuthService {
   authenticate(header) {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header ?? '');
     if (!match) throw new ApiError(401, 'Sign in to continue');
-    const session = this.sessions().find(item => item.tokenHash === digest(match[1]) && item.expiresAt > this.clock());
+    const tokenHash = digest(match[1]);
+    const session = this.sessions().find(item => item.tokenHash === tokenHash && item.expiresAt > this.clock());
     const user = session && this.users().find(item => item.id === session.userId);
     if (!user) throw new ApiError(401, 'Session expired. Sign in again.');
     return { user, session };

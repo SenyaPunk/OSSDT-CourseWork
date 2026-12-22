@@ -55,6 +55,8 @@ data class MessageDto(
     val requestId: String? = null,
     val authorAvatar: AvatarDto? = null,
     val githubRunUrl: String? = null,
+    val parentReplies: Int? = null,
+    val authorId: String? = null,
 ) {
     fun toDomain(): Message {
         val type =
@@ -100,6 +102,7 @@ data class MessageDto(
             fileSize = fileSize,
             buildStatus = buildStatus ?: "passed",
             requestId = requestId,
+            authorId = authorId,
             authorAvatar = authorAvatar?.domain(),
             githubRunUrl =
                 githubRunUrl?.takeIf {

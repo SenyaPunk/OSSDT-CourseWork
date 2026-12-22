@@ -2,6 +2,7 @@
 package ru.senyapunk.devsyncmessenger.data.remote
 
 import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -20,6 +21,13 @@ object ApiFactory {
     fun files(baseUrl: String, session: SessionSource): AttachmentApi =
         retrofit(baseUrl, session).create(AttachmentApi::class.java)
 
+    fun events(baseUrl: String, session: SessionSource): ChannelEvents =
+        ChannelEvents(
+            baseUrl.toHttpUrl(),
+            // Dedicated dispatcher. A stream can span a session, but not a missed heartbeat cycle.
+            client(session).readTimeout(30, TimeUnit.SECONDS).build(),
+        )
+
     private fun retrofit(
         baseUrl: String,
         session: SessionSource?,
@@ -28,38 +36,40 @@ object ApiFactory {
         Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(
-                OkHttpClient.Builder()
-                    .followRedirects(false)
-                    .followSslRedirects(false)
-                    .addInterceptor { chain ->
-                        val credentials = session?.credentials()
-                        val builder = chain.request().newBuilder()
-                        credentials?.let {
-                            builder.header("Authorization", "Bearer " + it.token)
-                            builder.header("X-Workspace-Id", it.workspaceId)
-                        }
-                        val response = chain.proceed(builder.build())
-                        val path = chain.request().url.encodedPath
-                        val publicAuthRoute =
-                            path in
-                                listOf(
-                                    "/auth/login",
-                                    "/auth/register",
-                                    "/auth/reset",
-                                    "/auth/reset/confirm",
-                                )
-                        if (response.code == 401 && credentials != null && !publicAuthRoute) {
-                            session?.invalidate(credentials.token)
-                        }
-                        response
-                    }
-                    .connectTimeout(3, TimeUnit.SECONDS)
-                    // SMTP submission has a server-side 30-second deadline. Wait for its
-                    // result instead of reporting a failure while the email is still sending.
+                client(session)
+                    // SMTP submission has a server-side 30-second deadline.
                     .readTimeout(if (accountRequests) 35 else 5, TimeUnit.SECONDS)
                     .callTimeout(if (accountRequests) 40 else 8, TimeUnit.SECONDS)
                     .build()
             )
             .addConverterFactory(GsonConverterFactory.create())
             .build()
+
+    private fun client(session: SessionSource?): OkHttpClient.Builder =
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor { chain ->
+                val credentials = session?.credentials()
+                val builder = chain.request().newBuilder()
+                credentials?.let {
+                    builder.header("Authorization", "Bearer " + it.token)
+                    builder.header("X-Workspace-Id", it.workspaceId)
+                }
+                val response = chain.proceed(builder.build())
+                val path = chain.request().url.encodedPath
+                val publicAuthRoute =
+                    path in
+                        listOf(
+                            "/auth/login",
+                            "/auth/register",
+                            "/auth/reset",
+                            "/auth/reset/confirm",
+                        )
+                if (response.code == 401 && credentials != null && !publicAuthRoute) {
+                    session?.invalidate(credentials.token)
+                }
+                response
+            }
+            .connectTimeout(3, TimeUnit.SECONDS)
 }

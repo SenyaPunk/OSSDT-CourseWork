@@ -7,6 +7,7 @@ const { JsonStore } = require('./json-store');
 const { AuthService } = require('./auth-service');
 const { ContentService } = require('./content-service');
 const { MessengerService } = require('./messenger-service');
+const { ChannelEvents } = require('./channel-events');
 const { DiscoveryService } = require('./discovery-service');
 const { GitHubDeviceFlow } = require('./github-device');
 const { MAX_BODY_BYTES } = require('./validation');
@@ -45,6 +46,7 @@ function createServer({ storePath = path.join(__dirname, '..', 'data', 'store.js
   const service = new MessengerService(database, () => new Date(clock ? clock() : Date.now()), auth);
   const discovery = new DiscoveryService(database, service);
   const content = new ContentService(database, auth, service, signingKey);
+  const events = new ChannelEvents(database, auth, service, logger);
   const server = http.createServer(async (request, response) => {
     function json(status, payload) {
       if (response.destroyed || response.writableEnded) return;
@@ -157,6 +159,11 @@ function createServer({ storePath = path.join(__dirname, '..', 'data', 'store.js
         const body = await readJson(request);
         return json(201, service.createChannel(context(), body));
       }
+      const stream = /^\/channels\/([A-Za-z0-9_-]+)\/events$/.exec(route);
+      if (stream) {
+        method('GET');
+        return events.open(stream[1], context, response);
+      }
       const manageChannel = /^\/channels\/([A-Za-z0-9_-]+)$/.exec(route);
       if (manageChannel) {
         method('PATCH', 'DELETE');
@@ -231,7 +238,8 @@ function createServer({ storePath = path.join(__dirname, '..', 'data', 'store.js
         { error: error instanceof ApiError ? error.message : 'Unable to complete request' });
     }
   });
-  server.once('close', () => github?.close());
+  server.closeEventStreams = () => events.disconnectAll();
+  server.once('close', () => { events.close(); github?.close(); });
   server.requestTimeout = 15000; server.headersTimeout = 10000; server.maxRequestsPerSocket = 100;
   return server;
 }

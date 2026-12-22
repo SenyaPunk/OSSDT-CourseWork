@@ -31,8 +31,12 @@ async function fixture(t, options = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'devsync-test-'));
   const storePath = path.join(directory, 'store.json');
   let server, owner;
+  const stop = () => new Promise(resolve => {
+    server.close(resolve);
+    server.closeEventStreams();
+  });
   t.after(async () => {
-    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    if (server?.listening) await stop();
     fs.rmSync(directory, { recursive: true, force: true });
   });
   async function start() {
@@ -54,7 +58,7 @@ async function fixture(t, options = {}) {
     authorizeOrigin(base, owner.token);
     return base;
   }
-  return { start, stop: () => new Promise(resolve => server.close(resolve)), storePath,
+  return { start, stop, storePath,
     get owner() { return owner; } };
 }
 module.exports = { fixture, fetch, anonymousFetch, post, authorizeOrigin, verifyAccount };

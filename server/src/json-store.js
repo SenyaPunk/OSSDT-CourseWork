@@ -13,6 +13,7 @@ const renamePause = new Int32Array(new SharedArrayBuffer(4));
 class JsonStore {
   constructor(storePath) {
     this.storePath = storePath;
+    this.listeners = new Set();
     try {
       this.data = JSON.parse(fs.readFileSync(storePath, 'utf8'));
     } catch (error) {
@@ -49,10 +50,17 @@ class JsonStore {
     this.replace(next);
   }
 
+  onCommit(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   replace(next) {
     validateStore(next);
     this.persist(next);
+    const previous = this.data;
     this.data = next;
+    for (const listener of this.listeners) listener(previous, next);
   }
 }
 

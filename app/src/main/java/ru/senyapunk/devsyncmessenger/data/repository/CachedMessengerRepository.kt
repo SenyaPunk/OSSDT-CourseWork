@@ -7,6 +7,8 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Base64
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel as UpdateQueue
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
@@ -69,6 +71,39 @@ class CachedMessengerRepository(
     override val offlineQueueSupported = true
     private val mutex = Mutex()
 
+    override fun updates(channelId: String) = channelFlow {
+        // A slow encrypted write or in-flight POST must not stall subsequent live messages.
+        // Keep writes ordered and bounded, and batch events waiting for the same lock.
+        val pending = UpdateQueue<ChannelUpdate.Posted>(capacity = 64)
+        launch {
+            for (first in pending) {
+                mutex.withLock {
+                    val disk = storage.read()
+                    val batch = mutableListOf(first)
+                    while (batch.size < 64) batch.add(pending.tryReceive().getOrNull() ?: break)
+                    val snapshots =
+                        disk.snapshots.mapValues { (_, snapshot) ->
+                            val conversation = snapshot.conversation ?: return@mapValues snapshot
+                            batch.fold(snapshot) { value, event ->
+                                event.merge(value, conversation)
+                            }
+                        }
+                    if (snapshots != disk.snapshots) storage.write(disk.copy(snapshots = snapshots))
+                }
+            }
+        }
+        try {
+            remote.updates(channelId).collect { update ->
+                if (update is ChannelUpdate.Posted && update.message.channelId != channelId)
+                    throw IOException("Unexpected channel")
+                send(update)
+                if (update is ChannelUpdate.Posted) pending.send(update)
+            }
+        } finally {
+            pending.close()
+        }
+    }
+
     override suspend fun load(conversation: Conversation): MessengerSnapshot =
         mutex.withLock {
             var disk = storage.read()
@@ -124,7 +159,11 @@ class CachedMessengerRepository(
                     cached(disk, conversation) ?: throw error
                 }
             val actual = snapshot.conversation ?: conversation
-            val known = (snapshot.messages + snapshot.replies).mapNotNull { it.requestId }.toSet()
+            val known =
+                (snapshot.messages + snapshot.replies)
+                    .filter { it.authorId == null || it.authorId == author.id }
+                    .mapNotNull { it.requestId }
+                    .toSet()
             val pending =
                 disk.outbox.filter {
                     it.conversation.channelId == actual.channelId && it.id !in known
@@ -257,6 +296,7 @@ class CachedMessengerRepository(
             fileSize = post.fileData?.let { Base64.getDecoder().decode(it).size.toLong() },
             delivery = if (post.failed) "failed" else "queued",
             requestId = post.id,
+            authorId = author.id,
         )
 
     override suspend fun saveDraft(conversation: Conversation, draft: MessageDraft) =

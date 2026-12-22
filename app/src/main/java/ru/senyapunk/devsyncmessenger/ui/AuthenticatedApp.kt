@@ -91,6 +91,7 @@ internal fun AuthenticatedApp(
                                 RemoteMessengerRepository(
                                     ApiFactory.create(baseUrl, scopedSession),
                                     ApiFactory.files(baseUrl, scopedSession),
+                                    ApiFactory.events(baseUrl, scopedSession),
                                 )
                             val repository =
                                 if (account == null) remote

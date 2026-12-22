@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package ru.senyapunk.devsyncmessenger.domain
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import ru.senyapunk.devsyncmessenger.domain.model.Channel
+import ru.senyapunk.devsyncmessenger.domain.model.ChannelUpdate
 import ru.senyapunk.devsyncmessenger.domain.model.Conversation
 import ru.senyapunk.devsyncmessenger.domain.model.Message
 import ru.senyapunk.devsyncmessenger.domain.model.MessageDraft
@@ -12,6 +15,8 @@ interface MessengerRepository {
         get() = false
 
     suspend fun load(conversation: Conversation): MessengerSnapshot
+
+    fun updates(channelId: String): Flow<ChannelUpdate> = emptyFlow()
 
     suspend fun setChannelPinned(channel: Channel, pinned: Boolean): Channel =
         throw UnsupportedOperationException()

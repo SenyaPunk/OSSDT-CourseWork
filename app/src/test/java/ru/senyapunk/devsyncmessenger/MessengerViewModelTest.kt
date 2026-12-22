@@ -4,6 +4,7 @@ package ru.senyapunk.devsyncmessenger
 import androidx.lifecycle.SavedStateHandle
 import java.io.IOException
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -209,7 +210,117 @@ class MessengerViewModelTest {
             assertFalse(model.state.value.moderating)
         }
 
+    @Test
+    fun liveMessageSurvivesOlderRestSnapshotAndNavigationCancelsTheOldSubscription() =
+        runTest(dispatcher) {
+            val repository = FakeRepository()
+            val model = MessengerViewModel(repository, SavedStateHandle())
+            backgroundScope.launch { model.observeUpdates() }
+            runCurrent()
+            val stale = CompletableDeferred<MessengerSnapshot>()
+            repository.loadOverride = { stale.await() }
+            repository.events.emit(ChannelUpdate.Ready)
+            runCurrent()
+            assertEquals(2, repository.loads)
+            val posted = DemoData.messages.first().copy(id = "new")
+            repository.events.emit(ChannelUpdate.Posted(posted))
+            runCurrent()
+            assertEquals(posted, model.state.value.messages.last())
+            stale.complete(MessengerSnapshot(DemoData.channels, DemoData.messages, emptyList()))
+            runCurrent()
+            assertEquals(posted, model.state.value.messages.last())
+            repository.loadOverride = null
+            model.openChannel(DemoData.channels[2])
+            runCurrent()
+            assertEquals(listOf("mobile-client"), repository.subscriptions)
+            repository.events.emit(ChannelUpdate.Posted(posted))
+            runCurrent()
+            assertTrue(model.state.value.messages.isEmpty())
+            model.showChannels()
+            runCurrent()
+            assertTrue(repository.subscriptions.isEmpty())
+        }
+
+    @Test
+    fun streamEchoBeforePostResponseAppearsOnlyOnceAndUpdatesTheThreadImmediately() =
+        runTest(dispatcher) {
+            val acknowledgement = CompletableDeferred<Message>()
+            val repository =
+                FakeRepository().apply { sendOverride = { _, _ -> acknowledgement.await() } }
+            val model = MessengerViewModel(repository, SavedStateHandle())
+            backgroundScope.launch { model.observeUpdates() }
+            runCurrent()
+            repository.events.emit(ChannelUpdate.Ready)
+            model.openThread(DemoData.messages[1])
+            runCurrent()
+            model.updateDraft("New answer")
+            model.send()
+            runCurrent()
+            val reply =
+                DemoData.replies
+                    .first()
+                    .copy(id = "new", text = "New answer", requestId = repository.keys.single())
+            repository.events.emit(ChannelUpdate.Posted(reply, 4))
+            runCurrent()
+            assertEquals(reply, model.state.value.replies.last())
+            assertEquals(4, model.state.value.parent?.replies)
+            assertTrue(model.state.value.sending)
+            acknowledgement.complete(reply)
+            runCurrent()
+            assertEquals(4, model.state.value.replies.size)
+            assertFalse(model.state.value.sending)
+            repository.events.emit(ChannelUpdate.Refresh)
+            runCurrent()
+            assertEquals(3, model.state.value.replies.size)
+        }
+
+    @Test
+    fun streamReconcilesEveryThirtySecondsAndRestPollingResumesAfterFailure() =
+        runTest(dispatcher) {
+            val repository = FakeRepository()
+            val model = MessengerViewModel(repository, SavedStateHandle())
+            backgroundScope.launch { model.observeUpdates() }
+            runCurrent()
+            assertEquals(1, repository.loads)
+            repository.events.emit(ChannelUpdate.Ready)
+            runCurrent()
+            advanceTimeBy(30_000)
+            assertEquals(2, repository.loads)
+            runCurrent()
+            assertEquals(3, repository.loads)
+            repository.breakStream = true
+            repository.events.emit(ChannelUpdate.Refresh)
+            runCurrent()
+            advanceTimeBy(2500)
+            runCurrent()
+            assertEquals(4, repository.loads)
+            repository.breakStream = false
+            advanceTimeBy(500)
+            runCurrent()
+            repository.events.emit(ChannelUpdate.Ready)
+            runCurrent()
+            assertEquals(5, repository.loads)
+        }
+
     private class FakeRepository : MessengerRepository {
+        val events = MutableSharedFlow<ChannelUpdate>()
+        val subscriptions = mutableListOf<String>()
+        var breakStream = false
+        var loads = 0
+
+        override fun updates(channelId: String) = flow {
+            subscriptions += channelId
+            try {
+                if (breakStream) throw IOException("Disconnected")
+                events.collect {
+                    if (breakStream) throw IOException("Disconnected")
+                    emit(it)
+                }
+            } finally {
+                subscriptions.remove(channelId)
+            }
+        }
+
         var roots = DemoData.messages
         private var channels = DemoData.channels
         var failLoad = false
@@ -219,6 +330,7 @@ class MessengerViewModelTest {
         var sendOverride: (suspend (Conversation, MessageDraft) -> Message)? = null
 
         override suspend fun load(conversation: Conversation): MessengerSnapshot {
+            loads++
             loadOverride?.let {
                 return it(conversation)
             }

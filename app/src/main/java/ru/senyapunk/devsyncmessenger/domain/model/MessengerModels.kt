@@ -39,6 +39,7 @@ data class Message(
     val requestId: String? = null,
     val authorAvatar: UserAvatar? = null,
     val githubRunUrl: String? = null,
+    val authorId: String? = null,
 )
 
 data class Conversation(val channelId: String, val parentId: String? = null) {

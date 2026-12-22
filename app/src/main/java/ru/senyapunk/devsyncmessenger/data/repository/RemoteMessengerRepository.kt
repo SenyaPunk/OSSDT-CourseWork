@@ -2,7 +2,9 @@
 package ru.senyapunk.devsyncmessenger.data.repository
 
 import java.io.IOException
+import kotlinx.coroutines.flow.emptyFlow
 import retrofit2.HttpException
+import ru.senyapunk.devsyncmessenger.data.remote.ChannelEvents
 import ru.senyapunk.devsyncmessenger.data.remote.ChannelPinBody
 import ru.senyapunk.devsyncmessenger.data.remote.MyApi
 import ru.senyapunk.devsyncmessenger.data.remote.NewMessage
@@ -12,7 +14,10 @@ import ru.senyapunk.devsyncmessenger.domain.model.*
 class RemoteMessengerRepository(
     private val api: MyApi,
     private val files: ru.senyapunk.devsyncmessenger.data.remote.AttachmentApi? = null,
+    private val events: ChannelEvents? = null,
 ) : MessengerRepository {
+    override fun updates(channelId: String) = events?.stream(channelId) ?: emptyFlow()
+
     override suspend fun load(conversation: Conversation): MessengerSnapshot =
         try {
             loadSnapshot(conversation)

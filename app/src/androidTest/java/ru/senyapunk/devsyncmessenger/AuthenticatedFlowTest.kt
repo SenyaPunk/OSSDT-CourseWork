@@ -3,13 +3,16 @@ package ru.senyapunk.devsyncmessenger
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -92,11 +95,25 @@ class AuthenticatedFlowTest {
             other.joinWorkspace(invite.code)
             val remote = RemoteMessengerRepository(ApiFactory.create(base, otherSession))
             val conversation = remote.load(Conversation("")).conversation!!
-            remote.send(
-                conversation,
-                MessageDraft("Automatic update from another user"),
-                UUID.randomUUID().toString(),
-            )
+            // Verify the live transport itself, even if the UI can fall back to REST.
+            withTimeout(15000) {
+                val requestId = UUID.randomUUID().toString()
+                var accepted: Message? = null
+                val event =
+                    ApiFactory.events(base, session).stream(conversation.channelId).first { update
+                        ->
+                        if (update == ChannelUpdate.Ready) {
+                            accepted =
+                                remote.send(
+                                    conversation,
+                                    MessageDraft("Automatic update from another user"),
+                                    requestId,
+                                )
+                        }
+                        update is ChannelUpdate.Posted && update.message.requestId == requestId
+                    }
+                assertEquals(accepted, (event as ChannelUpdate.Posted).message)
+            }
         }
         compose.waitUntil(15000) {
             compose
@@ -143,8 +160,17 @@ class AuthenticatedFlowTest {
         compose.runOnIdle { model.open(WorkspaceScreen.PROFILE) }
         compose.onNodeWithText("Native UI User").assertExists()
         compose.onNodeWithText("Edit", useUnmergedTree = true).performClick()
-        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Updated UI User")
-        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        val name = compose.onNode(hasSetTextAction() and hasText("Native UI User"))
+        name.performTextReplacement("Updated UI User")
+        val edited = compose.onNode(hasSetTextAction() and hasText("Updated UI User"))
+        edited.assertExists()
+        // Invoke the visible button's action even if the IME is animating its bounds.
+        compose
+            .onNodeWithText("Save changes")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(10000) {
             model.state.value.account?.user?.name == "Updated UI User" &&
                 !model.state.value.mutating

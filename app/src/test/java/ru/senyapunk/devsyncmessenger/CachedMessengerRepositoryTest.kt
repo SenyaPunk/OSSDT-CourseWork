@@ -2,7 +2,11 @@
 package ru.senyapunk.devsyncmessenger
 
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
@@ -124,6 +128,58 @@ class CachedMessengerRepositoryTest {
         assertTrue(remote.keys.isEmpty())
     }
 
+    @Test
+    fun liveMessagesReachTheUiWhileCacheIsBusyAndAreAvailableOffline() = runBlocking {
+        val blocked = CompletableDeferred<Unit>()
+        val start = CompletableDeferred<Unit>()
+        val disk = MemoryStorage()
+        val delayed =
+            object : MessengerStorage by disk {
+                override suspend fun write(state: MessengerDiskState) {
+                    start.complete(Unit)
+                    blocked.await()
+                    disk.write(state)
+                }
+            }
+        val remote = Remote()
+        CachedMessengerRepository(remote, disk, user).load(conversation)
+        val first = DemoData.messages.first().copy(id = "fresh-1")
+        val second = first.copy(id = "fresh-2")
+        remote.events = flow {
+            emit(ChannelUpdate.Posted(first))
+            start.await()
+            emit(ChannelUpdate.Posted(second))
+        }
+        val repository = CachedMessengerRepository(remote, delayed, user)
+        val rendered = CompletableDeferred<Unit>()
+        val receiving = async {
+            repository.updates(conversation.channelId).collect {
+                if (it == ChannelUpdate.Posted(second)) rendered.complete(Unit)
+            }
+        }
+        withTimeout(5000) { rendered.await() }
+        blocked.complete(Unit)
+        receiving.await()
+        remote.offline = true
+        val restored = CachedMessengerRepository(remote, disk, user).load(conversation)
+        assertTrue(restored.offline)
+        assertEquals(listOf(first, second), restored.messages.takeLast(2))
+    }
+
+    @Test
+    fun onlyAnEchoFromTheSameAuthorReplacesAPendingMessage() {
+        val pending =
+            DemoData.messages
+                .first()
+                .copy(id = "pending", requestId = "key", authorId = user.id, delivery = "queued")
+        val actual = pending.copy(id = "saved", delivery = "sent")
+        val other = actual.copy(id = "different", authorId = "other-user")
+        val live = listOf(pending).mergeDelivery(other).mergeDelivery(actual)
+        assertEquals(listOf(actual, other), live)
+        assertEquals(live, live.mergeDelivery(pending))
+        assertEquals(live, live.mergeDelivery(actual))
+    }
+
     private class MemoryStorage : MessengerStorage {
         var value = MessengerDiskState()
 
@@ -135,6 +191,10 @@ class CachedMessengerRepositoryTest {
     }
 
     private class Remote : MessengerRepository {
+        var events: Flow<ChannelUpdate> = emptyFlow()
+
+        override fun updates(channelId: String) = events
+
         var offline = false
         var loseResponse = false
         var status: Int? = null

@@ -18,6 +18,7 @@ if (require.main === module) {
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       server.close(() => { process.exitCode = 0; });
+      server.closeEventStreams();
       server.closeIdleConnections();
     });
   }

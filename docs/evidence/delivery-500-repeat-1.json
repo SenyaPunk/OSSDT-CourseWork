@@ -1,0 +1,131 @@
+{
+  "config": {
+    "clients": 500,
+    "workspaces": 1,
+    "channels": 1,
+    "initialMessages": 50,
+    "protocol": "HTTP/1.1 TCP keep-alive via loopback, without Caddy and Android UI",
+    "host": {
+      "os": "Windows 11 Home",
+      "arch": "x64",
+      "cpu": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics     ",
+      "logicalCpus": 16,
+      "ramGiB": 31.3,
+      "node": "v24.22.3"
+    },
+    "sends": 12,
+    "pauseMs": 1000,
+    "timeoutMs": 5000,
+    "targetMs": 200,
+    "metric": "Start of POST to parsed SSE message on each subscribed connection"
+  },
+  "results": {
+    "connectionsAtStart": 500,
+    "elapsedMs": 12723,
+    "post": {
+      "samples": 12,
+      "p50Ms": 18.24,
+      "p95Ms": 20.97,
+      "p99Ms": 20.97,
+      "maxMs": 20.97
+    },
+    "delivery": {
+      "samples": 6000,
+      "p50Ms": 33.78,
+      "p95Ms": 48.06,
+      "p99Ms": 51.35,
+      "maxMs": 54.23
+    },
+    "perSend": [
+      {
+        "samples": 500,
+        "p50Ms": 32.81,
+        "p95Ms": 44.37,
+        "p99Ms": 45.22,
+        "maxMs": 45.42
+      },
+      {
+        "samples": 500,
+        "p50Ms": 32.13,
+        "p95Ms": 45.61,
+        "p99Ms": 46.95,
+        "maxMs": 47.36
+      },
+      {
+        "samples": 500,
+        "p50Ms": 37.36,
+        "p95Ms": 51.93,
+        "p99Ms": 53.95,
+        "maxMs": 54.23
+      },
+      {
+        "samples": 500,
+        "p50Ms": 34.22,
+        "p95Ms": 48.19,
+        "p99Ms": 49.78,
+        "maxMs": 50.09
+      },
+      {
+        "samples": 500,
+        "p50Ms": 35.85,
+        "p95Ms": 51.35,
+        "p99Ms": 52.69,
+        "maxMs": 53.06
+      },
+      {
+        "samples": 500,
+        "p50Ms": 32.64,
+        "p95Ms": 45.7,
+        "p99Ms": 46.83,
+        "maxMs": 47.04
+      },
+      {
+        "samples": 500,
+        "p50Ms": 33.35,
+        "p95Ms": 49.92,
+        "p99Ms": 51.22,
+        "maxMs": 51.44
+      },
+      {
+        "samples": 500,
+        "p50Ms": 33.71,
+        "p95Ms": 45.66,
+        "p99Ms": 46.49,
+        "maxMs": 46.72
+      },
+      {
+        "samples": 500,
+        "p50Ms": 32.58,
+        "p95Ms": 46.11,
+        "p99Ms": 47.1,
+        "maxMs": 47.35
+      },
+      {
+        "samples": 500,
+        "p50Ms": 33.54,
+        "p95Ms": 47.73,
+        "p99Ms": 49.03,
+        "maxMs": 49.3
+      },
+      {
+        "samples": 500,
+        "p50Ms": 35.22,
+        "p95Ms": 48.91,
+        "p99Ms": 50.21,
+        "maxMs": 50.68
+      },
+      {
+        "samples": 500,
+        "p50Ms": 33.86,
+        "p95Ms": 47.41,
+        "p99Ms": 48.08,
+        "maxMs": 48.37
+      }
+    ],
+    "missed": 0,
+    "duplicates": 0,
+    "errors": 0,
+    "overLimit": 0,
+    "passed": true
+  }
+}
