@@ -17,8 +17,12 @@ val laptopCaFile = providers.gradleProperty("devsync.laptopCaFile").orNull
 val studioSettings =
     Properties().apply {
         if (!remoteTest && !providers.gradleProperty("devsync.apiBaseUrl").isPresent) {
-            providers.fileContents(rootProject.layout.projectDirectory.file("devsync.local.properties"))
-                .asText.orNull?.reader()?.use { load(it) }
+            providers
+                .fileContents(rootProject.layout.projectDirectory.file("devsync.local.properties"))
+                .asText
+                .orNull
+                ?.reader()
+                ?.use { load(it) }
         }
     }
 val studioApiUrl = studioSettings.getProperty("apiBaseUrl")
@@ -63,9 +67,7 @@ val studioApiHost = studioApiUrl?.let(::laptopHost)
 abstract class GenerateLaptopNetworkSecurity : DefaultTask() {
     @get:Input abstract val laptopHost: Property<String>
 
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val caFile: RegularFileProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val caFile: RegularFileProperty
 
     @get:OutputDirectory abstract val resourceDirectory: DirectoryProperty
 
@@ -98,7 +100,8 @@ abstract class GenerateLaptopNetworkSecurity : DefaultTask() {
                     </trust-anchors>
                 </domain-config>
             </network-security-config>
-            """.trimIndent()
+            """
+                .trimIndent()
         )
     }
 }
@@ -121,7 +124,16 @@ fun isRemoteHost(host: String): Boolean {
             !address.isMulticastAddress
     }
     return '.' in name &&
-        listOf(".localhost", ".local", ".localdomain", ".lan", ".internal", ".test", ".invalid", ".home.arpa")
+        listOf(
+                ".localhost",
+                ".local",
+                ".localdomain",
+                ".lan",
+                ".internal",
+                ".test",
+                ".invalid",
+                ".home.arpa",
+            )
             .none { name.endsWith(it) }
 }
 
@@ -215,22 +227,25 @@ android {
 
 androidComponents {
     listOf(
-        Triple("laptop", laptopApiHost, laptopCaFile),
-        Triple("debug", studioApiHost, studioCaFile),
-    ).forEach { (buildType, host, certificatePath) ->
-        if (host == null || certificatePath == null) return@forEach
-        onVariants(selector().withBuildType(buildType)) { variant ->
-            val taskName = "generate${variant.name.replaceFirstChar(Char::uppercaseChar)}NetworkSecurity"
-            val networkSecurityTask = tasks.register<GenerateLaptopNetworkSecurity>(taskName) {
-                laptopHost.set(host)
-                caFile.set(layout.projectDirectory.file(certificatePath))
+            Triple("laptop", laptopApiHost, laptopCaFile),
+            Triple("debug", studioApiHost, studioCaFile),
+        )
+        .forEach { (buildType, host, certificatePath) ->
+            if (host == null || certificatePath == null) return@forEach
+            onVariants(selector().withBuildType(buildType)) { variant ->
+                val taskName =
+                    "generate${variant.name.replaceFirstChar(Char::uppercaseChar)}NetworkSecurity"
+                val networkSecurityTask =
+                    tasks.register<GenerateLaptopNetworkSecurity>(taskName) {
+                        laptopHost.set(host)
+                        caFile.set(layout.projectDirectory.file(certificatePath))
+                    }
+                variant.sources.res?.addGeneratedSourceDirectory(
+                    networkSecurityTask,
+                    GenerateLaptopNetworkSecurity::resourceDirectory,
+                )
             }
-            variant.sources.res?.addGeneratedSourceDirectory(
-                networkSecurityTask,
-                GenerateLaptopNetworkSecurity::resourceDirectory,
-            )
         }
-    }
 }
 
 dependencies {

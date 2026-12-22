@@ -46,20 +46,13 @@ internal fun MessageComposer(
     val shape = RoundedCornerShape(18.dp)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = 12.dp,
-                vertical = if (typing) 6.dp else 12.dp,
-            )
-            .clip(shape)
-            .background(Palette.Card)
-            .border(
-                width = 1.dp,
-                color = Palette.Muted.copy(alpha = 0.12f),
-                shape = shape,
-            )
-            .padding(6.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = if (typing) 6.dp else 12.dp)
+                .clip(shape)
+                .background(Palette.Card)
+                .border(width = 1.dp, color = Palette.Muted.copy(alpha = 0.12f), shape = shape)
+                .padding(6.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -71,9 +64,7 @@ internal fun MessageComposer(
             Icon(
                 painter = painterResource(R.drawable.attach_icon),
                 contentDescription = "Add attachment",
-                tint = Palette.Muted.copy(
-                    alpha = if (canAttach && !sending) 1f else 0.35f,
-                ),
+                tint = Palette.Muted.copy(alpha = if (canAttach && !sending) 1f else 0.35f),
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -82,16 +73,11 @@ internal fun MessageComposer(
             IconButton(
                 onClick = code,
                 enabled = !sending,
-                modifier = Modifier
-                    .size(44.dp)
-                    .padding(4.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (codeMode)
-                            Palette.Blue
-                        else
-                            Palette.Card,
-                    ),
+                modifier =
+                    Modifier.size(44.dp)
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (codeMode) Palette.Blue else Palette.Card),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.code_icon),
@@ -106,31 +92,24 @@ internal fun MessageComposer(
             value = value,
             onValueChange = change,
             enabled = !sending,
-            modifier = Modifier
-                .weight(1f)
-                .onFocusChanged {
-                    onInputFocus(it.isFocused)
-                }
-                .heightIn(min = 44.dp, max = 144.dp),
-            textStyle = TextStyle(
-                color = Palette.Text,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontFamily = if (codeMode)
-                    FontFamily.Monospace
-                else
-                    FontFamily.Default,
-            ),
+            modifier =
+                Modifier.weight(1f)
+                    .onFocusChanged { onInputFocus(it.isFocused) }
+                    .heightIn(min = 44.dp, max = 144.dp),
+            textStyle =
+                TextStyle(
+                    color = Palette.Text,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontFamily = if (codeMode) FontFamily.Monospace else FontFamily.Default,
+                ),
             cursorBrush = SolidColor(Palette.Cyan),
             decorationBox = { inner ->
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .padding(
-                            horizontal = 8.dp,
-                            vertical = 12.dp,
-                        ),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty()) {
@@ -155,15 +134,12 @@ internal fun MessageComposer(
         IconButton(
             onClick = send,
             enabled = canSend && !sending,
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (canSend || sending)
-                        Palette.Blue
-                    else
-                        Palette.Blue.copy(alpha = 0.15f),
-                ),
+            modifier =
+                Modifier.size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (canSend || sending) Palette.Blue else Palette.Blue.copy(alpha = 0.15f)
+                    ),
         ) {
             if (sending) {
                 CircularProgressIndicator(
@@ -175,10 +151,7 @@ internal fun MessageComposer(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = "Send message",
-                    tint = if (canSend)
-                        Palette.Background
-                    else
-                        Palette.Muted,
+                    tint = if (canSend) Palette.Background else Palette.Muted,
                     modifier = Modifier.size(20.dp),
                 )
             }

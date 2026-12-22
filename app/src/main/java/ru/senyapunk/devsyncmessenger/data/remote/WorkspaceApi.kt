@@ -30,7 +30,8 @@ interface WorkspaceApi {
 
     @POST("integrations/{id}/rotate") suspend fun rotate(@Path("id") id: String): IntegrationDto
 
-    @POST("integrations/{id}/test") suspend fun testIntegration(@Path("id") id: String): IntegrationDto
+    @POST("integrations/{id}/test")
+    suspend fun testIntegration(@Path("id") id: String): IntegrationDto
 
     @POST("export") suspend fun export(@Body body: ExportBody): okhttp3.ResponseBody
 

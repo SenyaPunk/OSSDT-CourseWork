@@ -56,17 +56,30 @@ class RemoteWorkspaceRepository(private val api: WorkspaceApi) : WorkspaceReposi
             throw IOException("Invalid integration")
         val provider = provider ?: "github"
         val expectedPath = "/webhooks/$id"
-        if (provider !in setOf("github", "gitlab", "generic") ||
-            !id.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
-            (webhookPath != null && webhookPath != expectedPath) ||
-            (secret != null && !secret.matches(Regex("[A-Za-z0-9_-]{43}"))) ||
-            (signingToken != null && (provider != "gitlab" || secret == null ||
-                !signingToken.matches(Regex("whsec_[A-Za-z0-9+/]{43}="))))
+        if (
+            provider !in setOf("github", "gitlab", "generic") ||
+                !id.matches(Regex("[A-Za-z0-9_-]{1,128}")) ||
+                (webhookPath != null && webhookPath != expectedPath) ||
+                (secret != null && !secret.matches(Regex("[A-Za-z0-9_-]{43}"))) ||
+                (signingToken != null &&
+                    (provider != "gitlab" ||
+                        secret == null ||
+                        !signingToken.matches(Regex("whsec_[A-Za-z0-9+/]{43}="))))
         )
             throw IOException("Invalid webhook credentials")
         try {
-            return Integration(id, name, channelId, state!!, provider, secret, expectedPath,
-                signingToken, lastReceivedAt?.let(Instant::parse), lastTestAt?.let(Instant::parse))
+            return Integration(
+                id,
+                name,
+                channelId,
+                state!!,
+                provider,
+                secret,
+                expectedPath,
+                signingToken,
+                lastReceivedAt?.let(Instant::parse),
+                lastTestAt?.let(Instant::parse),
+            )
         } catch (error: DateTimeParseException) {
             throw IOException("Invalid webhook delivery time", error)
         }
@@ -74,10 +87,11 @@ class RemoteWorkspaceRepository(private val api: WorkspaceApi) : WorkspaceReposi
 
     override suspend fun rotateIntegration(id: String) = api.rotate(id).domain()
 
-    override suspend fun testIntegration(id: String) = api.testIntegration(id).domain().also {
-        if (it.id != id || it.lastTestAt == null || it.secret != null)
-            throw IOException("Invalid webhook test result")
-    }
+    override suspend fun testIntegration(id: String) =
+        api.testIntegration(id).domain().also {
+            if (it.id != id || it.lastTestAt == null || it.secret != null)
+                throw IOException("Invalid webhook test result")
+        }
 
     override suspend fun export(
         start: String,
